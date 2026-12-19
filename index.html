@@ -1,0 +1,598 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deriv Digit Signal Scanner</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #101522;
+  color: #e9eef9;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  max-width: 1050px;
+  margin: auto;
+  padding: 20px;
+}
+
+h1 {
+  font-size: 27px;
+  margin-bottom: 5px;
+}
+
+h2 {
+  font-size: 18px;
+  margin-bottom: 14px;
+}
+
+.panel {
+  background: #1b2435;
+  border: 1px solid #334057;
+  border-radius: 14px;
+  padding: 16px;
+  margin: 14px 0;
+}
+
+.controls, .stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+label {
+  display: block;
+  color: #b9c7db;
+  font-size: 13px;
+}
+
+select, input, button {
+  font: inherit;
+  border: 1px solid #40516b;
+  background: #111a2a;
+  color: white;
+  border-radius: 8px;
+  padding: 10px;
+  width: 100%;
+  margin-top: 5px;
+}
+
+button {
+  cursor: pointer;
+  background: #2454a0;
+}
+
+.stat {
+  background: #121b2b;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.big {
+  font-size: 26px;
+  font-weight: 700;
+  margin: 5px 0;
+}
+
+.digits {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.digit {
+  background: #293750;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.even {
+  color: #6ee7b7;
+}
+
+.odd {
+  color: #fbbf77;
+}
+
+.bar {
+  height: 9px;
+  background: #334057;
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 8px 0 14px;
+}
+
+.fill {
+  height: 100%;
+  background: #58b8ff;
+}
+
+.signal {
+  font-weight: 700;
+  padding: 12px;
+  border: 1px solid #46556b;
+  border-radius: 9px;
+}
+
+.log {
+  max-height: 220px;
+  overflow: auto;
+  font-size: 13px;
+}
+
+.log div {
+  padding: 8px;
+  border-bottom: 1px solid #334057;
+}
+
+small, .muted {
+  color: #a9b5ca;
+}
+
+canvas {
+  width: 100%;
+  height: 120px;
+}
+
+.tag {
+  color: #8dd4ff;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+@media(max-width: 480px) {
+  main { padding: 12px; }
+  .panel { padding: 12px; }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<span class="tag">SIMULATION · NO REAL TRADES</span>
+
+<h1>Deriv Digit Signal Scanner</h1>
+
+<p class="muted">
+Simulated ticks and rolling digit frequencies.
+Signals are experimental, not predictions.
+</p>
+
+<section class="panel">
+<h2>Scanner Controls</h2>
+
+<div class="controls">
+
+<label>Volatility Index
+<select id="index">
+<option>Volatility 100</option>
+<option>Volatility 75</option>
+<option>Volatility 50</option>
+<option>Volatility 25</option>
+<option>Volatility 10</option>
+</select>
+</label>
+
+<label>Scanner Type
+<select id="mode">
+<option value="parity">Even / Odd</option>
+<option value="over">Over / Under</option>
+</select>
+</label>
+
+<label>Barrier
+<select id="barrier">
+<option>0</option>
+<option>1</option>
+<option>2</option>
+<option>3</option>
+<option selected>4</option>
+<option>5</option>
+<option>6</option>
+<option>7</option>
+<option>8</option>
+<option>9</option>
+</select>
+</label>
+
+<label>Tick Window
+<select id="window">
+<option>20</option>
+<option>50</option>
+<option selected>100</option>
+<option>200</option>
+<option>500</option>
+</select>
+</label>
+
+<label>Alert Threshold (%)
+<input id="threshold" type="number"
+min="51" max="100" value="60">
+</label>
+
+<label>Tick Speed
+<select id="speed">
+<option value="1000">1 second</option>
+<option value="500">0.5 seconds</option>
+<option value="2000">2 seconds</option>
+</select>
+</label>
+
+</div>
+
+<div class="controls" style="margin-top:12px">
+<button id="pause">Pause Stream</button>
+<button id="reset">Reset Data</button>
+<button id="notify">Enable Sound</button>
+</div>
+</section>
+
+<section class="panel">
+<h2>Live Simulated Tick Stream</h2>
+
+<div class="stats">
+
+<div class="stat">
+<small>Simulated Quote</small>
+<div class="big" id="quote">—</div>
+</div>
+
+<div class="stat">
+<small>Last Digit</small>
+<div class="big" id="last">—</div>
+</div>
+
+<div class="stat">
+<small>Ticks in Window</small>
+<div class="big" id="count">0</div>
+</div>
+
+</div>
+
+<p class="muted">Latest digits — newest first</p>
+
+<div class="digits" id="digits"></div>
+
+<canvas id="chart" width="700" height="120"></canvas>
+
+</section>
+
+<section class="panel">
+<h2>Rolling Probabilities</h2>
+
+<div id="prob"></div>
+
+<p class="muted" id="baseline"></p>
+
+<div class="signal" id="signal" aria-live="polite">
+Waiting for ticks...
+</div>
+
+<p class="muted">
+Alerts use observed frequencies after the full
+tick window fills. Over and Under exclude
+the barrier digit.
+</p>
+</section>
+
+<section class="panel">
+<h2>Signal Alert Log</h2>
+
+<div class="log" id="log">
+No alerts yet.
+</div>
+
+</section>
+
+<p class="muted">
+Educational simulator only. Independent random
+digits cannot be reliably predicted from past
+frequencies. No real-money trades are executed.
+</p>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let ticks = [];
+let running = true;
+let timer;
+let active = "";
+let sound = false;
+let audio;
+let alerts = 0;
+
+const prices = {
+  "Volatility 100": 1000,
+  "Volatility 75": 750,
+  "Volatility 50": 500,
+  "Volatility 25": 250,
+  "Volatility 10": 100
+};
+
+let price = 1000;
+
+function settings() {
+  const mode = $("mode").value;
+  const b = Number($("barrier").value);
+
+  if (mode === "parity") {
+    return [
+      ["Even", d => d % 2 === 0, 5],
+      ["Odd", d => d % 2 === 1, 5]
+    ];
+  }
+
+  return [
+    ["Over " + b, d => d > b, 9 - b],
+    ["Under " + b, d => d < b, b],
+    ["Equals " + b, d => d === b, 1]
+  ];
+}
+
+function tick() {
+  const d = Math.floor(Math.random() * 10);
+
+  price = Math.max(
+    1,
+    price + (Math.random() - 0.5) * 2
+  );
+
+  const q = Math.floor(price * 1000) * 10 + d;
+
+  ticks.push({
+    d: d,
+    q: q / 10000
+  });
+
+  const n = Number($("window").value);
+
+  if (ticks.length > n) {
+    ticks.shift();
+  }
+
+  render();
+}
+
+function render() {
+  const n = ticks.length;
+  const win = Number($("window").value);
+  const rows = settings();
+  const last = ticks[n - 1];
+
+  $("quote").textContent =
+    last ? last.q.toFixed(4) : "—";
+
+  $("last").textContent =
+    last ? last.d : "—";
+
+  $("count").textContent = n + " / " + win;
+
+  $("digits").innerHTML = ticks
+    .slice(-30)
+    .reverse()
+    .map(t => `
+      <span class="digit ${t.d % 2 ? "odd" : "even"}">
+        ${t.d}
+      </span>
+    `).join("");
+
+  const vals = rows.map(([name, test, base]) => ({
+    name,
+    base,
+    p: n
+      ? 100 * ticks.filter(t => test(t.d)).length / n
+      : 0
+  }));
+
+  $("prob").innerHTML = vals.map(v => `
+    <div>
+      ${v.name}
+      <strong style="float:right">
+        ${v.p.toFixed(1)}%
+      </strong>
+    </div>
+    <div class="bar">
+      <div class="fill" style="width:${v.p}%"></div>
+    </div>
+  `).join("");
+
+  $("baseline").textContent =
+    "Uniform random baseline: " +
+    vals.map(v =>
+      v.name + " " + (v.base * 10) + "%"
+    ).join(" · ");
+
+  const threshold = Math.min(
+    100,
+    Math.max(51, Number($("threshold").value) || 60)
+  );
+
+  const best = vals.slice(0, 2)
+    .sort((a, b) => b.p - a.p)[0];
+
+  const key =
+    n === win && best.p >= threshold
+      ? best.name
+      : "";
+
+  if (key && key !== active) {
+    alerts++;
+
+    const line = document.createElement("div");
+
+    line.textContent =
+      new Date().toLocaleTimeString() +
+      " · " + $("index").value +
+      " · " + key +
+      " · " + best.p.toFixed(1) +
+      "% observed";
+
+    if (alerts === 1) {
+      $("log").textContent = "";
+    }
+
+    $("log").prepend(line);
+
+    if (sound) beep();
+  }
+
+  active = key;
+
+  if (n < win) {
+    $("signal").textContent =
+      "Collecting ticks — " + n + "/" + win;
+  } else if (key) {
+    $("signal").textContent =
+      "ENTRY WATCH: " + key +
+      " (" + best.p.toFixed(1) + "% observed)";
+  } else {
+    $("signal").textContent =
+      "No entry alert — below threshold";
+  }
+
+  $("signal").style.color =
+    key ? "#6ee7b7" : "#e9eef9";
+
+  draw();
+}
+
+function draw() {
+  const c = $("chart");
+  const ctx = c.getContext("2d");
+
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  const counts = Array(10).fill(0);
+
+  ticks.forEach(t => counts[t.d]++);
+
+  const max = Math.max(1, ...counts);
+
+  ctx.font = "14px system-ui";
+  ctx.textAlign = "center";
+
+  for (let i = 0; i < 10; i++) {
+    const x = i * 70 + 10;
+    const h = 75 * counts[i] / max;
+
+    ctx.fillStyle = "#58b8ff";
+    ctx.fillRect(x, 95 - h, 48, h);
+
+    ctx.fillStyle = "#b9c7db";
+    ctx.fillText(i, x + 24, 113);
+  }
+}
+
+function beep() {
+  try {
+    if (!audio) return;
+
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+
+    o.connect(g);
+    g.connect(audio.destination);
+
+    g.gain.value = 0.08;
+    o.frequency.value = 660;
+
+    o.start();
+    o.stop(audio.currentTime + 0.15);
+  } catch (e) {}
+}
+
+function schedule() {
+  clearInterval(timer);
+
+  if (running) {
+    timer = setInterval(
+      tick,
+      Number($("speed").value)
+    );
+  }
+}
+
+function reset() {
+  ticks = [];
+  active = "";
+  price = prices[$("index").value];
+  render();
+}
+
+$("index").onchange = reset;
+
+$("mode").onchange = () => {
+  active = "";
+  render();
+};
+
+$("barrier").onchange = () => {
+  active = "";
+  render();
+};
+
+$("window").onchange = () => {
+  ticks = ticks.slice(-Number($("window").value));
+  active = "";
+  render();
+};
+
+$("threshold").onchange = () => {
+  active = "";
+  render();
+};
+
+$("speed").onchange = schedule;
+$("reset").onclick = reset;
+
+$("pause").onclick = () => {
+  running = !running;
+
+  $("pause").textContent =
+    running ? "Pause Stream" : "Resume Stream";
+
+  schedule();
+};
+
+$("notify").onclick = async () => {
+  try {
+    if (!audio) {
+      audio = new (
+        window.AudioContext ||
+        window.webkitAudioContext
+      )();
+    }
+
+    await audio.resume();
+
+    sound = !sound;
+
+    $("notify").textContent =
+      sound ? "Mute Sound" : "Enable Sound";
+
+    if (sound) beep();
+
+  } catch (e) {
+    $("notify").textContent = "Sound unavailable";
+  }
+};
+
+tick();
+schedule();
+</script>
+
+</body>
+</html>
